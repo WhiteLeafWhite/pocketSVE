@@ -2,7 +2,8 @@
 param(
     [string]$JavaHome,
     [string]$AndroidSdk,
-    [string]$OutputPath
+    [string]$OutputPath,
+    [switch]$SideBySide
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,7 +15,10 @@ if (-not $JavaHome) {
     if ($installedJdk) { $JavaHome = $installedJdk.FullName } else { $JavaHome = $env:JAVA_HOME }
 }
 if (-not $AndroidSdk) { $AndroidSdk = Join-Path $projectRoot '.tools/android' }
-if (-not $OutputPath) { $OutputPath = Join-Path $projectRoot 'dist/pocketSVE-debug.apk' }
+if (-not $OutputPath) {
+    $fileName = if ($SideBySide) { 'pocketSVE-parallel-debug.apk' } else { 'pocketSVE-debug.apk' }
+    $OutputPath = Join-Path $projectRoot "dist/$fileName"
+}
 if (-not $JavaHome -or -not (Test-Path -LiteralPath (Join-Path $JavaHome 'bin/javac.exe'))) {
     throw 'JDK not found. Supply -JavaHome with a JDK 17+ installation.'
 }
@@ -56,6 +60,14 @@ $buildManifest = Join-Path $buildRoot 'AndroidManifest.xml'
 # Gradle supplies the namespace itself; the direct SDK pipeline supplies it in this build copy.
 [xml]$manifestDocument = Get-Content -LiteralPath (Join-Path $projectRoot 'app/src/main/AndroidManifest.xml') -Raw
 $manifestDocument.DocumentElement.SetAttribute('package', 'io.pocketsve.app')
+if ($SideBySide) {
+    # A different application ID allows installation alongside a differently signed build.
+    $manifestDocument.DocumentElement.SetAttribute('package', 'io.pocketsve.app.parallel')
+    $application = $manifestDocument.manifest.application
+    $android = 'http://schemas.android.com/apk/res/android'
+    $null = $application.SetAttribute('label', $android, 'PocketSVE 共存版')
+    $null = $application.activity.SetAttribute('name', $android, 'io.pocketsve.app.MainActivity')
+}
 $manifestDocument.Save($buildManifest)
 
 Write-Host 'Compiling Android resources...'

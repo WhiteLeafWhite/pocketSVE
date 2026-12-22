@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Version = '0.4.0')
+param([string]$Version = '0.6.1')
 $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version must be major.minor.patch.' }
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -9,9 +9,10 @@ $stream = [IO.File]::Open($destination, [IO.FileMode]::Create)
 $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create)
 try {
     $files = @()
-    foreach ($directory in @('app', 'docs', 'scripts', 'tests')) {
+    foreach ($directory in @('app', 'scripts', 'tests')) {
         $files += Get-ChildItem -LiteralPath (Join-Path $projectRoot $directory) -File -Recurse
     }
+    $files += Get-ChildItem -LiteralPath (Join-Path $projectRoot 'docs') -File -Filter '*.md'
     foreach ($name in @('README.md', 'build.gradle', 'settings.gradle', '.gitignore', 'rea.ps1')) {
         $files += Get-Item -LiteralPath (Join-Path $projectRoot $name)
     }

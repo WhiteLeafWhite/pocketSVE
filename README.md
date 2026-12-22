@@ -2,7 +2,10 @@
 
 已根据 `apks/kdyzs_1.2.0.apk` 重建离线对战界面、主战者选择和 NFC 原卡读取流程。
 
-- 最新安装包：`dist/pocketSVE-v0.4.0-debug.apk`（新增皇家护卫洛菈米亚、自定义背景及 NFC 文本卡支持）。
+- 0.6.1 为华丽淑女·耶伦毕拉的登场、回合开始和回合结束语音加入简体中文字幕。静音时也会显示。
+- 0.6.0 在对战页底部显示「第0回合」，并调整了「回合开始」的字体和行距。保留 0.5.1 的华丽淑女·耶伦毕拉和无震动操作。
+- `dist/pocketSVE-v0.6.1-parallel-debug.apk` 可与另一台设备签名的 0.5.1 共存。两个应用的数据互相独立。
+- `dist/pocketSVE-v0.6.1-debug.apk` 使用原包名，可覆盖本机同签名的旧版。
 - [给洛菈米亚写一张 NFC 卡](docs/NFC_WRITING.md)。
 - [功能说明、资源覆盖与验证范围](docs/REPLICA.md)。
 - [构建与 NFC 协议测试](docs/BUILD_ANDROID.md)。
@@ -11,6 +14,7 @@
 ```powershell
 # 构建可安装 APK
 .\scripts\Build-Android.ps1
+.\scripts\Build-Android.ps1 -SideBySide
 
 # 离线测试
 . .\scripts\Enter-ReverseEnv.ps1
@@ -18,7 +22,7 @@ node --test tests\core.test.cjs
 .\scripts\Test-NfcProtocol.ps1
 ```
 
-0.3.0 已在 Android 15 模拟器安装运行并验证语音播放；当前尚未连接手机，实体 NFC 卡和 Android 实机运行待验证。
+0.6.0 已在 Android 15 模拟器验证回合显示与重置。实体 NFC 卡和真机显示待验证。
 
 ## Android 逆向环境
 

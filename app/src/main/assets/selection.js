@@ -93,6 +93,10 @@
       image.alt = leader ? leader.name : '已读取的主战者';
       image.src = leader?.thumbnail || art('Class_thumbnail' + skinId + 'Png');
       if (leader?.thumbnail) image.classList.add('ps-custom-thumbnail');
+      if (leader?.thumbnailPosition) {
+        image.style.objectFit = 'cover';
+        image.style.objectPosition = leader.thumbnailPosition;
+      }
       panel.append(image);
       const actions = el('div', 'ps-skin-actions');
       const reset = button('ps-image-button ps-blue ps-reset-skin', '重置', () => choose('you', '100001'));

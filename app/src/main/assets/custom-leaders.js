@@ -20,3 +20,30 @@
     emotes: Object.fromEntries(labels.map((_, i) => [String(i + 1), `audio/ralmia-2808-jp-00${i + 1}.mp3`])),
   };
 })();
+
+// BP21-U06 is the UR printing of BP21-093.
+(function () {
+  const id = 'bp21-u06';
+  const bishop = window.POCKET_CATALOG.leaders.find(leader => leader.id === '100006');
+  const art = 'custom/elluvia/ur.png';
+  window.POCKET_CATALOG.leaders.push({
+    id, name: '华丽淑女·耶伦毕拉',
+    aliases: '华丽淑女.耶伦毕拉 华丽淑女·耶伦毕菈 華麗なる淑女・エルヴィーラ Elluvia, Graceful Lady BP21-093 128741020',
+    classId: '6', skinId: id, available: true, isDark: false, frame: bishop.frame,
+    portrait: art, thumbnail: art, thumbnailPosition: '50% 12%', background: art, backgroundOnly: true,
+    backgroundLayout: { width: 1086, height: 1448, faceX: .58, faceY: .248, targetX: .535, targetY: .64, widthScale: 1.45 },
+  });
+  // Chinese subtitles translated from the three Japanese clips below.
+  window.POCKET_LINES[id] = {
+    enter: '华丽，优美，尽显淑女仪态。',
+    start: '品格当无愧于淑女之名。',
+    end: '真叫我佩服呢。',
+    emotes: [],
+  };
+  window.POCKET_AUDIO.leaders[id] = {
+    enter: 'audio/vo_128741020_1.mp3',
+    start: 'audio/vo_128741020_3.mp3', // Evolve
+    end: 'audio/vo_128741020_4.mp3',   // Death
+    scan: '', emotes: {},
+  };
+})();

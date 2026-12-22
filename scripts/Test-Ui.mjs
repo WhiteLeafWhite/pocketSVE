@@ -18,6 +18,10 @@ page.on('console', message => { if (message.type() === 'error') errors.push(mess
 const url = pathToFileURL(path.join(root, 'app/src/main/assets/index.html')).href;
 const number = id => page.locator(id).getAttribute('data-value').then(Number);
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('pocketsve.match.v1')));
+async function checkTurn(turn) {
+  assert.equal(await page.locator('#turn-count').innerText(), '第' + turn + '回合');
+  assert.equal((await state()).turn, turn);
+}
 async function scan(side = 'you') {
   await page.getByRole('button', { name: '菜单', exact: true }).click();
   await page.getByRole('button', { name: '主战者收藏', exact: false }).click();
@@ -41,6 +45,9 @@ try {
   await page.screenshot({ path: path.join(preview, 'nfc-unavailable.png') });
   await page.getByRole('button', { name: '关闭', exact: true }).click();
   await page.getByRole('button', { name: '开始', exact: true }).click();
+  await checkTurn(0);
+  assert.equal(await page.locator('#turn-button span').innerText(), '回合\n开始');
+  assert.ok(await page.evaluate(() => document.fonts.check('500 29px TurnStartMedium', '回合开始')));
   assert.equal(await number('#you-hp'), 20);
   await page.getByRole('button', { name: '我方生命减一', exact: true }).click();
   assert.equal(await number('#you-hp'), 19);
@@ -48,13 +55,17 @@ try {
   await page.getByRole('button', { name: '我方生命加一', exact: true }).click();
   await page.getByRole('button', { name: '回合开始', exact: true }).click();
   assert.equal(await number('#pp-current'), 1);
+  await checkTurn(1);
   await page.getByRole('button', { name: '回合开始', exact: true }).click();
   assert.equal(await number('#pp-max'), 1, '500ms start throttle');
+  await checkTurn(1);
   await page.getByRole('button', { name: '回合结束', exact: true }).click();
   assert.equal(await number('#pp-current'), 1, 'end keeps PP');
+  await checkTurn(1);
   await page.waitForTimeout(550);
   await page.getByRole('button', { name: '回合开始', exact: true }).click();
   assert.equal(await number('#pp-max'), 2);
+  await checkTurn(2);
   await page.getByRole('button', { name: '可用PP减一', exact: true }).click();
   assert.equal(await number('#pp-current'), 1);
   await page.getByRole('button', { name: 'PP上限加一', exact: true }).click();
@@ -65,10 +76,21 @@ try {
   await page.getByRole('button', { name: '将可用PP设为10', exact: true }).click();
   assert.equal(await number('#pp-current'), 3, 'locked pip ignored');
   assert.equal(await page.locator('#pp-pips .pip-base').count(), 10);
+  await checkTurn(2);
   checks.push('HP纹理切换、原版独立回合按钮、500ms节流、PP上限与消耗规则');
   await page.getByRole('button', { name: '重新开始对战', exact: true }).click();
   assert.equal(await number('#pp-current'), 0);
   assert.equal(await page.locator('#modal').isHidden(), true, 'original reset has no confirmation');
+  await checkTurn(0);
+  await page.getByRole('button', { name: '打开对战菜单', exact: true }).click();
+  await page.getByRole('button', { name: '撤销上一步' }).click();
+  await checkTurn(2);
+  await page.reload();
+  await page.evaluate(() => window.dispatchEvent(new Event('pocket:back')));
+  await checkTurn(2);
+  await page.locator('#reset-button').click();
+  await checkTurn(0);
+  checks.push('底部回合提示跟随开始、节流、结束、手动调 PP、重置、撤销和读档');
   await page.getByRole('button', { name: '表情', exact: true }).click();
   assert.equal(await page.locator('#emote-tray button').count(), 4, 'default leader has three emotes plus close');
   await page.locator('#emote-tray button').nth(1).click();
@@ -83,7 +105,7 @@ try {
   await page.evaluate(() => {
     window.PocketNfc = {
       getStatus: () => JSON.stringify({ available: true, enabled: true, scanning: true }),
-      startScan() {}, stopScan() {}, vibrate() {},
+      startScan() {}, stopScan() {},
     };
   });
   await page.getByRole('button', { name: '读取卡牌', exact: true }).click();
@@ -107,6 +129,27 @@ try {
   await page.reload();
   assert.equal(await page.locator('.ps-own button[aria-pressed="true"]').getAttribute('aria-label'), '龙族');
   checks.push('NDEF扩展与选择持久化');
+
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('pocketsve.match.v1'));
+    localStorage.setItem('pocketsve.match.v1', JSON.stringify({ ...saved, turn: 998, maxPp: 10, muted: true }));
+  });
+  await page.reload();
+  await page.evaluate(() => window.dispatchEvent(new Event('pocket:back')));
+  await page.locator('#turn-button').click();
+  await checkTurn(999);
+  assert.equal(await number('#pp-max'), 10);
+  assert.equal('muted' in await state(), false);
+  for (const viewport of [{width:360,height:800}, {width:360,height:640}, {width:768,height:1024}]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const [start, label, dice] = await Promise.all(['#turn-button','#turn-count','#dice-button'].map(id => page.locator(id).boundingBox()));
+    assert.ok(start.x + start.width < label.x && label.x + label.width < dice.x);
+    assert.ok(Math.abs(label.y + label.height / 2 - dice.y - dice.height / 2) < 1);
+    assert.ok(label.y + label.height <= viewport.height);
+    assert.ok(await page.locator('#turn-count').evaluate(el => el.scrollWidth <= el.clientWidth));
+  }
+  checks.push('PP 封顶后仍计数，三位数在长屏、16:9 和平板上均不遮挡按键');
 
   const broken = await page.locator('img').evaluateAll(images => images.filter(img => img.offsetParent && (!img.complete || !img.naturalWidth)).map(img => img.src));
   assert.deepEqual(broken, []);

@@ -10,7 +10,7 @@
   let scanTarget = 'you', pendingBinding = '', lastTag = null, nativeStatus = null;
   let scanUi = null, lastStartAt = -Infinity, scanVoiceTimer;
   let emoteLeader = '', battleMessageTimer;
-  let undo = [], log = [], toastTimer, repeatTimer, repeatInterval, toastMessage = '';
+  let undo = [], log = [], toastTimer, repeatTimer, repeatInterval;
   let bindings = {};
   const titleFor = side => side === 'opponent' ? '对手' : '我方';
   const leaderFor = side => byId.get(String(state.players[side].leaderId));
@@ -39,16 +39,15 @@
   function persist() {
     try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (_) { toast('本机存储暂不可用，本次对战仍可继续'); }
   }
+  function hideToast() {
+    clearTimeout(toastTimer);
+    $('toast').hidden = true;
+  }
   function toast(message) {
-    toastMessage = message;
     $('toast').textContent = message;
     $('toast').hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2700);
-  }
-  function vibrate() {
-    if (state.muted) return;
-    try { window.PocketNfc?.vibrate(); } catch (_) {}
+    toastTimer = setTimeout(hideToast, 2700);
   }
   function effect(name) { window.PocketAudio?.playEffect(name); }
   function gameToast(message) {
@@ -56,6 +55,16 @@
     $('battle-message').textContent = message || '';
     $('battle-message').hidden = !message;
     if (message) battleMessageTimer = setTimeout(() => { $('battle-message').hidden = true; }, 4000);
+  }
+  function playLeaderLine(event) {
+    const id = state.players.you.leaderId;
+    gameToast(window.POCKET_LINES?.[id]?.[event]);
+    window.PocketAudio?.playLeader(id, event);
+  }
+  function clearLeaderLine() {
+    clearTimeout(scanVoiceTimer);
+    window.PocketAudio?.stop('voice');
+    gameToast('');
   }
   function setEmotesOpen(open) {
     $('emote-tray').hidden = !open;
@@ -67,6 +76,7 @@
     emoteLeader = id;
     const lines = window.POCKET_LINES?.[id];
     const items = lines?.emotes || [];
+    $('emote-region').hidden = items.length === 0;
     $('emote-region').classList.toggle('many', items.length > 4);
     const tray = $('emote-tray');
     tray.replaceChildren(node('button', { className: 'emote-close', 'aria-label': '收起表情', onclick: () => { effect('emoteClose'); setEmotesOpen(false); } }, [node('img', { src: 'ui/emote_btn_emote_menu_l_off.png', alt: '' })]));
@@ -76,14 +86,14 @@
   }
   function commit(action, message, remember = true) {
     const next = C.transition(state, action);
-    if (JSON.stringify(state) === JSON.stringify(next)) return;
     if (action.type === 'reset' || next.players.you.leaderId !== state.players.you.leaderId) {
-      clearTimeout(scanVoiceTimer);
-      window.PocketAudio?.stop('voice');
+      clearLeaderLine();
     }
+    if (JSON.stringify(state) === JSON.stringify(next)) return;
     if (remember) {
       undo.push(JSON.stringify(state));
       if (undo.length > 40) undo.shift();
+      if (action.type === 'startTurn') message = '开始我方第 ' + next.turn + ' 回合';
       if (message) log.unshift({ message, time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
       if (log.length > 80) log.pop();
     }
@@ -165,6 +175,8 @@
     fitBackground();
     digits($('pp-current'), state.pp, 'pp');
     digits($('pp-max'), state.maxPp, 'max');
+    const turnLabel = '第' + state.turn + '回合';
+    if ($('turn-count').textContent !== turnLabel) $('turn-count').textContent = turnLabel;
     $('pp-pips').replaceChildren(...Array.from({ length: 10 }, (_, index) => {
       const number = index + 1;
       const pip = node('button', {
@@ -220,7 +232,6 @@
       toast('已绑定标签，下次贴卡即可切换主战者');
     } else toast('已选择 ' + safeLeaderName(byId.get(String(id))));
     closeModal();
-    vibrate();
   }
   function showLeaderGrid() {
     const grid = $('leader-grid');
@@ -279,7 +290,7 @@
   function openPreparation() {
     clearTimeout(scanVoiceTimer);
     window.PocketAudio?.stop();
-    clearTimeout(toastTimer); $('toast').hidden = true;
+    hideToast();
     gameToast('');
     closeModal();
     window.PocketSelection.open({ catalog, state,
@@ -287,7 +298,13 @@
       onScan: side => openScan(side),
       onSkins: side => { window.PocketSelection.close(); openLeaders(side); },
       onMenu: openMenu,
-      onStart: () => { commit({ type: 'reset' }, '开始对战'); window.PocketSelection.close(); effect('buttonLarge'); window.PocketAudio?.playLeader(state.players.you.leaderId, 'enter'); },
+      onStart: () => {
+        hideToast();
+        commit({ type: 'reset' }, '开始对战');
+        window.PocketSelection.close();
+        effect('buttonLarge');
+        playLeaderLine('enter');
+      },
       onClose: () => window.PocketSelection.close(),
     });
   }
@@ -296,8 +313,6 @@
     const body = $('modal-body');
     const sound = node('div', { className: 'setting-row' }, [node('span', { text: '语音与音效' })]);
     sound.append(node('button', { 'aria-label': '切换语音与音效', 'aria-pressed': String(window.PocketAudio?.isEnabled() ?? true), text: window.PocketAudio?.isEnabled() ? '已开启' : '已关闭', onclick: () => { window.PocketAudio?.setEnabled(!window.PocketAudio.isEnabled()); openSettings(); } }));
-    const feedback = node('div', { className: 'setting-row' }, [node('span', { text: '触觉反馈' })]);
-    feedback.append(node('button', { text: state.muted ? '已关闭' : '已开启', onclick: () => { commit({ type: 'muted', value: !state.muted }, '调整触觉反馈'); openSettings(); } }));
     const bindingsRow = node('div', { className: 'setting-row' }, [node('span', { text: '本机 NFC 标签绑定 · ' + Object.keys(bindings).length })]);
     bindingsRow.append(node('button', { text: '清除', onclick: () => {
       showModal('清除标签绑定', 'confirm');
@@ -307,7 +322,7 @@
         openSettings();
       }, '取消', openSettings));
     } }));
-    body.append(sound, feedback, bindingsRow, node('p', { className: 'app-note', text: 'PocketSVE · 主战者与对战数据离线可用' }), footer('完成', closeModal, '重新开始', confirmReset));
+    body.append(sound, bindingsRow, node('p', { className: 'app-note', text: 'PocketSVE · 主战者与对战数据离线可用' }), footer('完成', closeModal, '重新开始', confirmReset));
   }
   function confirmReset() {
     showModal('重新开始对战', 'confirm');
@@ -386,8 +401,10 @@
       commit({ type: 'leader', side: scanTarget, id: result.id }, titleFor(scanTarget) + ' NFC 识别 ' + byId.get(result.id).name);
       closeModal();
       toast('已读取：' + byId.get(result.id).name + (byId.get(result.id).available ? '' : '（当前资源无立绘）'));
-      vibrate();
-      scanVoiceTimer = setTimeout(() => window.PocketAudio?.playLeader(result.id, 'scan'), 300);
+      clearTimeout(scanVoiceTimer);
+      if (window.POCKET_AUDIO?.leaders?.[result.id]?.scan) {
+        scanVoiceTimer = setTimeout(() => window.PocketAudio?.playLeader(result.id, 'scan'), 300);
+      }
       return;
     }
     stopScan();
@@ -408,12 +425,12 @@
       log.unshift({ message: '掷骰子：' + result, time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
       if (log.length > 80) log.pop();
     } });
-    vibrate();
   }
   function undoLast() {
     if (!undo.length) return;
     const previous = C.restoreState(JSON.parse(undo.pop()), leaders.map(item => String(item.id)));
     if (!previous) return;
+    if (previous.players.you.leaderId !== state.players.you.leaderId || previous.turn !== state.turn || previous.phase !== state.phase) clearLeaderLine();
     state = previous;
     log.unshift({ message: '撤销上一步', time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
     persist(); render(); toast('已撤销');
@@ -427,12 +444,11 @@
       const side = button.dataset.life, delta = Number(button.dataset.delta);
       commit({ type: 'hp', side, delta }, titleFor(side) + '生命 ' + (delta > 0 ? '+' : '') + delta);
       effect('life');
-      vibrate();
     };
     button.addEventListener('click', adjust);
   }
   $('menu-button').addEventListener('click', openMenu);
-  $('reset-button').addEventListener('click', () => { commit({ type: 'reset' }, '重置对战'); effect('reload'); setEmotesOpen(false); gameToast(''); });
+  $('reset-button').addEventListener('click', () => { commit({ type: 'reset' }, '重置对战'); effect('reload'); setEmotesOpen(false); });
   $('modal-close').addEventListener('click', closeModal);
   $('modal').addEventListener('click', event => { if (event.target === $('modal')) closeModal(); });
   for (const button of document.querySelectorAll('[data-select]')) button.addEventListener('click', () => openLeaders(button.dataset.select));
@@ -440,13 +456,15 @@
     const now = performance.now();
     if (now - lastStartAt < 500) return;
     lastStartAt = now;
-    commit({ type: 'startTurn' }, '开始我方第 ' + (state.turn + 1) + ' 回合');
-    gameToast(window.POCKET_LINES?.[state.players.you.leaderId]?.start);
+    commit({ type: 'startTurn' });
     effect('start');
-    window.PocketAudio?.playLeader(state.players.you.leaderId, 'start');
-    vibrate();
+    playLeaderLine('start');
   });
-  $('end-turn-button').addEventListener('click', () => { commit({ type: 'endTurn' }, '回合结束'); effect('end'); gameToast(window.POCKET_LINES?.[state.players.you.leaderId]?.end); window.PocketAudio?.playLeader(state.players.you.leaderId, 'end'); });
+  $('end-turn-button').addEventListener('click', () => {
+    commit({ type: 'endTurn' }, '回合结束');
+    effect('end');
+    playLeaderLine('end');
+  });
   function adjustPp(type, delta) {
     const key = type === 'maxPp' ? 'maxPp' : 'pp';
     const value = state[key] + delta;
@@ -469,7 +487,7 @@
   $('emote-button').addEventListener('click', () => { effect('emoteOpen'); setEmotesOpen(true); });
   window.addEventListener('resize', fit);
   window.addEventListener('blur', stopRepeat);
-  function pauseMedia() { stopRepeat(); clearTimeout(scanVoiceTimer); window.PocketDice?.close('background'); }
+  function pauseMedia() { stopRepeat(); clearTimeout(scanVoiceTimer); gameToast(''); window.PocketDice?.close('background'); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) pauseMedia(); });
   window.addEventListener('pocket:pause', pauseMedia);
   document.addEventListener('keydown', event => {

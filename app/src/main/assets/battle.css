@@ -42,8 +42,16 @@
 .pp-current img{width:25px;height:45px}
 .pp-max img{width:21px;height:36px}
 .pp-divider{width:40px;height:2px;background:#ffffffe6;transform:rotate(-10deg);margin:5px 0}
+@font-face{font-family:TurnStartMedium;src:url('art/turn-start-medium.otf') format('opentype');font-weight:500;font-display:swap}
 .turn-start{width:108px;height:108px;margin-top:64px}
-.turn-start>span{font-size:26px;text-shadow:0 0 8px #adff00;line-height:52px;width:80px;height:80px;inset:14px auto auto 19px;align-content:start}
+.original-button.turn-start>span{font:500 29px/40px TurnStartMedium,PocketOriginalUI,sans-serif;text-shadow:0 0 8px #adff00;transform:translate(3px,1.5px)}
+/* Center in the gap between the 108px start button and the 212px action row. */
+.turn-count{
+  position:absolute;left:108px;right:212px;bottom:18px;margin:auto;width:180px;height:64px;
+  text-align:center;white-space:nowrap;pointer-events:none;
+  font:400 29.2px/65px PocketOriginalUI,sans-serif;color:#fff;text-shadow:0 0 8px rgba(0,133,255,.8);
+  background:linear-gradient(90deg,transparent,rgba(0,0,0,.5) 14%,rgba(0,0,0,.5) 86%,transparent);
+}
 .right-actions{position:absolute;right:0;bottom:0;display:flex;flex-direction:column;align-items:flex-end}
 .action-row{display:flex;align-items:center;gap:12px;height:100px}
 .action-button{width:100px;height:100px}
@@ -60,6 +68,8 @@
 .emote-tray img{width:100%;height:100%}
 .modal-card{background:#182c38;border-image:url('ui/bg_modal.png') 20 fill/15px/0 stretch;box-shadow:none}
 .modal-backdrop{z-index:100}
+.leader-option .leader-option-name{white-space:normal;text-wrap:balance;line-height:1.35}
+.leader-option small{margin-top:auto}
 .toast{z-index:1500}
 .scene,.original-button>span{font-family:PocketOriginalUI,"Noto Sans SC",sans-serif}
 .scene button:active{filter:none}

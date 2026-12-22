@@ -11,7 +11,7 @@
     return {
       version: 1,
       players: { you: { leaderId: String(you || ''), hp: 20 }, opponent: { leaderId: String(opponent || ''), hp: 20 } },
-      order: 'second', ep: 3, pp: 0, maxPp: 0, turn: 0, phase: 'ready', muted: false,
+      order: 'second', ep: 3, pp: 0, maxPp: 0, turn: 0, phase: 'ready',
     };
   }
 
@@ -27,7 +27,6 @@
     state.pp = clamp(value.pp, 0, state.maxPp);
     state.turn = clamp(value.turn, 0, 999);
     state.phase = ['ready', 'main', 'waiting'].includes(value.phase) ? value.phase : 'ready';
-    state.muted = Boolean(value.muted);
     return state;
   }
 
@@ -60,10 +59,8 @@
         const fresh = initialState(state.players.you.leaderId, state.players.opponent.leaderId);
         fresh.order = state.order;
         fresh.ep = state.order === 'first' ? 0 : 3;
-        fresh.muted = state.muted;
         return fresh;
       }
-      case 'muted': state.muted = Boolean(action.value); break;
       default: throw new Error('Unknown action: ' + action.type);
     }
     return state;
