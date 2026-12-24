@@ -46,10 +46,6 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2700);
   }
-  function vibrate() {
-    if (state.muted) return;
-    try { window.PocketNfc?.vibrate(); } catch (_) {}
-  }
   function effect(name) { window.PocketAudio?.playEffect(name); }
   function gameToast(message) {
     clearTimeout(battleMessageTimer);
@@ -67,6 +63,7 @@
     emoteLeader = id;
     const lines = window.POCKET_LINES?.[id];
     const items = lines?.emotes || [];
+    $('emote-region').hidden = items.length === 0;
     $('emote-region').classList.toggle('many', items.length > 4);
     const tray = $('emote-tray');
     tray.replaceChildren(node('button', { className: 'emote-close', 'aria-label': '收起表情', onclick: () => { effect('emoteClose'); setEmotesOpen(false); } }, [node('img', { src: 'ui/emote_btn_emote_menu_l_off.png', alt: '' })]));
@@ -84,6 +81,7 @@
     if (remember) {
       undo.push(JSON.stringify(state));
       if (undo.length > 40) undo.shift();
+      if (action.type === 'startTurn') message = '开始我方第 ' + next.turn + ' 回合';
       if (message) log.unshift({ message, time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
       if (log.length > 80) log.pop();
     }
@@ -133,8 +131,17 @@
     const stageHeight = parseFloat($('scene').style.height);
     const imageWidth = 750 * layout.widthScale;
     const imageHeight = imageWidth * layout.height / layout.width;
-    const left = 750 * layout.targetX - imageWidth * layout.faceX;
-    const top = stageHeight * layout.targetY - imageHeight * layout.faceY;
+    let left, top;
+    if (layout.alignBelowLife) {
+      // Keep the full width of the spell artwork, with the top fade just under the HP panels.
+      const panel = $('blood-region');
+      const panelBottom = $('battle-content').offsetTop + panel.offsetTop + panel.offsetHeight;
+      left = (750 - imageWidth) / 2;
+      top = Math.max(stageHeight - imageHeight, panelBottom - imageHeight * .045);
+    } else {
+      left = 750 * layout.targetX - imageWidth * layout.faceX;
+      top = stageHeight * layout.targetY - imageHeight * layout.faceY;
+    }
     background.style.backgroundSize = imageWidth + 'px ' + imageHeight + 'px';
     background.style.backgroundPosition = left + 'px ' + top + 'px';
     background.style.setProperty('--art-top', top + 'px');
@@ -165,6 +172,8 @@
     fitBackground();
     digits($('pp-current'), state.pp, 'pp');
     digits($('pp-max'), state.maxPp, 'max');
+    const turnLabel = '第' + state.turn + '回合';
+    if ($('turn-count').textContent !== turnLabel) $('turn-count').textContent = turnLabel;
     $('pp-pips').replaceChildren(...Array.from({ length: 10 }, (_, index) => {
       const number = index + 1;
       const pip = node('button', {
@@ -220,7 +229,6 @@
       toast('已绑定标签，下次贴卡即可切换主战者');
     } else toast('已选择 ' + safeLeaderName(byId.get(String(id))));
     closeModal();
-    vibrate();
   }
   function showLeaderGrid() {
     const grid = $('leader-grid');
@@ -296,8 +304,6 @@
     const body = $('modal-body');
     const sound = node('div', { className: 'setting-row' }, [node('span', { text: '语音与音效' })]);
     sound.append(node('button', { 'aria-label': '切换语音与音效', 'aria-pressed': String(window.PocketAudio?.isEnabled() ?? true), text: window.PocketAudio?.isEnabled() ? '已开启' : '已关闭', onclick: () => { window.PocketAudio?.setEnabled(!window.PocketAudio.isEnabled()); openSettings(); } }));
-    const feedback = node('div', { className: 'setting-row' }, [node('span', { text: '触觉反馈' })]);
-    feedback.append(node('button', { text: state.muted ? '已关闭' : '已开启', onclick: () => { commit({ type: 'muted', value: !state.muted }, '调整触觉反馈'); openSettings(); } }));
     const bindingsRow = node('div', { className: 'setting-row' }, [node('span', { text: '本机 NFC 标签绑定 · ' + Object.keys(bindings).length })]);
     bindingsRow.append(node('button', { text: '清除', onclick: () => {
       showModal('清除标签绑定', 'confirm');
@@ -307,7 +313,7 @@
         openSettings();
       }, '取消', openSettings));
     } }));
-    body.append(sound, feedback, bindingsRow, node('p', { className: 'app-note', text: 'PocketSVE · 主战者与对战数据离线可用' }), footer('完成', closeModal, '重新开始', confirmReset));
+    body.append(sound, bindingsRow, node('p', { className: 'app-note', text: 'PocketSVE · 主战者与对战数据离线可用' }), footer('完成', closeModal, '重新开始', confirmReset));
   }
   function confirmReset() {
     showModal('重新开始对战', 'confirm');
@@ -386,8 +392,10 @@
       commit({ type: 'leader', side: scanTarget, id: result.id }, titleFor(scanTarget) + ' NFC 识别 ' + byId.get(result.id).name);
       closeModal();
       toast('已读取：' + byId.get(result.id).name + (byId.get(result.id).available ? '' : '（当前资源无立绘）'));
-      vibrate();
-      scanVoiceTimer = setTimeout(() => window.PocketAudio?.playLeader(result.id, 'scan'), 300);
+      clearTimeout(scanVoiceTimer);
+      if (window.POCKET_AUDIO?.leaders?.[result.id]?.scan) {
+        scanVoiceTimer = setTimeout(() => window.PocketAudio?.playLeader(result.id, 'scan'), 300);
+      }
       return;
     }
     stopScan();
@@ -408,7 +416,6 @@
       log.unshift({ message: '掷骰子：' + result, time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
       if (log.length > 80) log.pop();
     } });
-    vibrate();
   }
   function undoLast() {
     if (!undo.length) return;
@@ -427,7 +434,6 @@
       const side = button.dataset.life, delta = Number(button.dataset.delta);
       commit({ type: 'hp', side, delta }, titleFor(side) + '生命 ' + (delta > 0 ? '+' : '') + delta);
       effect('life');
-      vibrate();
     };
     button.addEventListener('click', adjust);
   }
@@ -440,11 +446,10 @@
     const now = performance.now();
     if (now - lastStartAt < 500) return;
     lastStartAt = now;
-    commit({ type: 'startTurn' }, '开始我方第 ' + (state.turn + 1) + ' 回合');
+    commit({ type: 'startTurn' });
     gameToast(window.POCKET_LINES?.[state.players.you.leaderId]?.start);
     effect('start');
     window.PocketAudio?.playLeader(state.players.you.leaderId, 'start');
-    vibrate();
   });
   $('end-turn-button').addEventListener('click', () => { commit({ type: 'endTurn' }, '回合结束'); effect('end'); gameToast(window.POCKET_LINES?.[state.players.you.leaderId]?.end); window.PocketAudio?.playLeader(state.players.you.leaderId, 'end'); });
   function adjustPp(type, delta) {

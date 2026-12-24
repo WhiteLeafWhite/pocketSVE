@@ -83,7 +83,7 @@ try {
   await page.evaluate(() => {
     window.PocketNfc = {
       getStatus: () => JSON.stringify({ available: true, enabled: true, scanning: true }),
-      startScan() {}, stopScan() {}, vibrate() {},
+      startScan() {}, stopScan() {},
     };
   });
   await page.getByRole('button', { name: '读取卡牌', exact: true }).click();

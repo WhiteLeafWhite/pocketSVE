@@ -40,6 +40,7 @@ try {
   checks.push('Actual local audio playback: start/end/emote advance currentTime with no decoder errors; one voice channel');
   await page.getByRole('button', { name: '打开对战菜单', exact: true }).click();
   await page.getByRole('button', { name: '对战设置', exact: false }).click();
+  assert.equal(await page.getByText('触觉反馈', { exact: true }).count(), 0);
   await page.getByRole('button', { name: '切换语音与音效', exact: true }).click();
   assert.equal(await page.evaluate(() => window.PocketAudio.getState().voice.paused), true);
   await page.reload();

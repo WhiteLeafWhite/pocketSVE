@@ -1,33 +1,45 @@
 # 构建 PocketSVE Android APK
 
-当前版本 0.4.0，按原 APK 的 portrait 方向运行。交付文件为 `dist/pocketSVE-v0.4.0-debug.apk`；使用 `-OutputPath` 可保留版本化产物，默认输出仍为 `dist/pocketSVE-debug.apk`。
+## 0.7.0 标准版
 
-0.4 的新增验证：`scripts/Test-NdefRouting.ps1` 检查生产 Java 的自制卡分流；`node scripts/Test-CustomLeader.mjs` 检查洛菈米亚、背景位置、语音和 NDEF 角色映射。实体 NFC 仍需要真机验证。
+版本号 `0.7.0`，`versionCode` 为 `8`，包名为 `io.pocketsve.app`。应用采用竖屏，最低 Android 6.0（API 23），目标 API 35。没有 NFC 的设备也可以手动选择主战者。
 
-在项目根目录执行：
+发布的标准版沿用 0.5.1 的调试签名，可覆盖安装 0.5.1。0.6.0 共存版使用独立包名 `io.pocketsve.app.parallel`，两者可同时安装。自行构建时，只有使用原签名密钥才能覆盖对应的旧版。
+
+## 构建和导出
+
+在 Windows 的项目根目录运行 PowerShell。首次构建需要 JDK 17+ 和 Android SDK 35。若已安装 JDK，可把目录通过 `-JavaHome` 传入，也可将 JDK 放在 `.tools/java/` 下的独立子目录中。首次安装 Android 工具需要联网。
 
 ```powershell
-.\scripts\Test-NfcProtocol.ps1
-.\scripts\Build-Android.ps1
+.\scripts\Install-AndroidBuildTools.ps1
+.\scripts\Build-Android.ps1 -OutputPath .\dist\pocketSVE-v0.7.0-debug.apk
+node scripts/Export-NfcTable.mjs
 ```
 
-本版媒体回归检查使用已配置的 Node.js 和 Edge：`node scripts/Test-Media.mjs`；原对战/NFC 页面检查使用 `node scripts/Test-Ui.mjs`。前者实际解码播放本地音频并检查时间前进，验证骰子动画及暂停清理，不需要原应用账号或联网。
+安装包输出到 `dist/pocketSVE-v0.7.0-debug.apk`。省略 `-OutputPath` 时默认为 `dist/pocketSVE-debug.apk`。最后一条命令使用 Node.js 校验全部 85 项 NDEF 映射并导出 `dist/pocketSVE-v0.7.0-nfc-table.html`。
 
-输出文件为 `dist/pocketSVE-debug.apk`。这是调试签名版本，包名 `io.pocketsve.app`，最低 Android 6.0（API 23），目标 API 35。NFC 硬件为可选项；没有 NFC 的设备仍可操作对战界面并手动选择主战者。
+脚本默认使用 `.tools/android` 中的 SDK，也可通过 `-AndroidSdk` 指定包含 API 35 和构建工具的目录。它会打包资源、编译 Java 和 DEX、对齐 ZIP、签名并验证 APK，中间文件保留在 `build/android-*`。工具就绪后可离线构建。项目还提供 Android Studio 可导入的 Gradle 配置，本版使用 SDK 脚本构建。
 
-构建脚本使用 `.tools/java` 中的 JDK、`.tools/android/platforms/android-35` 和 `.tools/android/build-tools` 中的工具，依次完成资源打包、Java 编译、DEX 转换、ZIP 对齐和 APK 签名验证。不需要下载 Gradle 或应用运行依赖。也可通过 `-JavaHome`、`-AndroidSdk` 和 `-OutputPath` 指定路径。每次构建保留独立的 `build/android-*` 中间目录。
+首次构建会生成 `.tools/debug.keystore`。请在本地保留该文件，不要提交到仓库。这个密钥只用于调试安装。
 
-如果从源码压缩包开始，可使用已有 JDK 17+，并先运行 `scripts/Install-AndroidBuildTools.ps1` 获取官方 SDK 35 平台与构建工具，再通过 `Build-Android.ps1 -JavaHome '你的JDK目录'` 构建。没有 JDK 时，`scripts/Install-ReverseTools.ps1` 会安装本项目固定版本的 JDK 和逆向环境。下载脚本需要联网，应用运行和已有工具下的 APK 构建均可离线。
+## 回归测试
 
-本机 Codex 受限沙箱会使 Android `aapt2` 资源工具异常退出，已通过在沙箱外运行构建解决。从普通 Windows PowerShell 运行上面的命令即可。
+浏览器测试使用 Node.js、Microsoft Edge 和 `playwright-core`。若尚未安装测试依赖，可运行 `npm install --prefix .tools/rea --no-save playwright-core`。Java 测试使用项目下的 JDK 和 Android SDK。
 
-签名使用 `.tools/debug.keystore`，别名 `androiddebugkey`，调试密码 `android`。首次构建时自动创建。后续安装保留同一个 keystore，可直接覆盖升级。此签名仅用于当前测试 APK。
-
-仓库同时提供常规 Android Gradle 工程元数据，可在已有 Android Studio / Gradle 环境导入；本次交付使用上面的 SDK 直接构建脚本，未验证 Gradle 构建。
+| 命令 | 检查范围 |
+| --- | --- |
+| `node --test tests/core.test.cjs` | 生命、PP、回合、状态恢复和标签映射 |
+| `node scripts/Test-Ginger.mjs` | 洋荷的搜索别名、模拟 NDEF 读卡、刷新后保留选择、回合计数与重置，并保存三种屏幕尺寸的截图 |
+| `node scripts/Test-Elluvia.mjs` | 耶伦毕拉的 UR 立绘、取景、三段语音和表情切换 |
+| `node scripts/Test-CustomLeader.mjs` | 洛菈米亚的背景定位、语音和 NDEF 映射 |
+| `node scripts/Test-Ui.mjs` | 准备页、对战交互和模拟 NFC 事件 |
+| `node scripts/Test-Media.mjs` | 本地音频播放、骰子动画和暂停清理 |
+| `.\scripts\Test-NdefRouting.ps1` | Java 自制卡分流 |
+| `.\scripts\Test-NfcProtocol.ps1` | 原卡协议的合成样例 |
 
 ## NFC 桥与验证范围
 
-原生层只向本地打包网页提供 `PocketNfc.startScan()`、`stopScan()`、`getStatus()`、`openSettings()`、`vibrate()`，并发出 `pocket:nfc`、`pocket:nfc-status`、`pocket:nfc-error` 事件。应用没有网络权限，网页不能导航至外部页面。
+原生层只向本地打包网页提供 `PocketNfc.startScan()`、`stopScan()`、`getStatus()`、`openSettings()`，并发出 `pocket:nfc`、`pocket:nfc-status`、`pocket:nfc-error` 事件。应用没有网络权限或震动权限，网页不能导航至外部页面。
 
 原卡读取依据原版静态恢复的 NFC-A 协议实现：读取 UID、派生密码鉴权、只读卡页、三层 AES 校验。卡牌密码目录位于 `app/src/main/assets/data/nfc-cards.json`。只有 `tag.originalCard.verified === true` 的结果可作为已验证原卡。另保留只读 NDEF 记录，供前端识别自定义标签。原生层没有写卡命令。
 

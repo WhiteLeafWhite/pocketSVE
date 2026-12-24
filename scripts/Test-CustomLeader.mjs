@@ -58,7 +58,7 @@ try {
   await page.reload();
   assert.equal(await page.locator('.ps-custom-thumbnail').count(), 1);
   await page.getByRole('button', { name: '重置', exact: true }).click();
-  await page.evaluate(() => { window.PocketNfc = { startScan() {}, stopScan() {}, vibrate() {}, getStatus: () => JSON.stringify({ available: true, enabled: true, scanning: true }) }; });
+  await page.evaluate(() => { window.PocketNfc = { startScan() {}, stopScan() {}, getStatus: () => JSON.stringify({ available: true, enabled: true, scanning: true }) }; });
   await page.getByRole('button', { name: '读取卡牌', exact: true }).click();
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('pocket:nfc', { detail: {
     format: 'pocketsve-ndef', id: 'TEST', ndefMessage: [{ tnf: 1, type: [84], payload: [2, 101, 110, ...new TextEncoder().encode('pocketsve:leader/svgdb-2808')] }],

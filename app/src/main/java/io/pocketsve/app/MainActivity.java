@@ -13,10 +13,7 @@ import android.nfc.NfcAdapter;
 import android.nfc.Tag;
 import android.nfc.TagLostException;
 import android.nfc.tech.Ndef;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
 import android.provider.Settings;
 import android.view.View;
 import android.view.WindowManager;
@@ -52,6 +49,7 @@ public final class MainActivity extends Activity implements NfcAdapter.ReaderCal
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         webView = new WebView(this);
+        webView.setHapticFeedbackEnabled(false);
         webView.setBackgroundColor(Color.rgb(16, 26, 30));
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -277,13 +275,6 @@ public final class MainActivity extends Activity implements NfcAdapter.ReaderCal
         return error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
     }
 
-    private void vibrateNow() {
-        Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
-        if (vibrator == null || !vibrator.hasVibrator()) return;
-        if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createOneShot(55, VibrationEffect.DEFAULT_AMPLITUDE));
-        else vibrator.vibrate(55);
-    }
-
     public final class PocketNfcBridge {
         @JavascriptInterface public String getStatus() { return status().toString(); }
         @JavascriptInterface public void startScan() {
@@ -309,6 +300,5 @@ public final class MainActivity extends Activity implements NfcAdapter.ReaderCal
                 }
             });
         }
-        @JavascriptInterface public void vibrate() { runOnUiThread(MainActivity.this::vibrateNow); }
     }
 }

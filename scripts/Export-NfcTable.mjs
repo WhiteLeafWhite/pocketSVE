@@ -6,6 +6,9 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const manifest = fs.readFileSync(path.join(root, 'app/src/main/AndroidManifest.xml'), 'utf8');
+const version = manifest.match(/android:versionName="(\d+\.\d+\.\d+)"/)?.[1];
+assert.ok(version, 'Missing Android version name');
 const assets = path.join(root, 'app/src/main/assets');
 const context = vm.createContext({ window: {} });
 for (const file of ['catalog.js', 'leader-lines.js', 'leader-audio.js', 'custom-leaders.js']) {
@@ -51,7 +54,7 @@ const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name
 *{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#172638;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1440px;margin:auto;padding:32px 24px}h1{font-size:29px;margin:0 0 8px}.intro{max-width:980px}.muted,small{color:#607084}small{display:block;font-size:12px;max-width:260px;margin-top:4px}code{font-family:Consolas,monospace}.steps{background:white;border-left:4px solid #267a78;padding:14px 22px;border-radius:8px;margin:20px 0}.steps p{margin:6px 0}.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:22px 0}input[type=search]{min-width:240px;flex:1}input[type=search],select,button{font:inherit;border:1px solid #bdc9d6;border-radius:7px;padding:9px 12px;background:white}button{cursor:pointer;color:#166764}.copy{font-size:13px;margin:6px 0 0;display:block;padding:4px 12px}.table-wrap{overflow:auto;background:white;border:1px solid #d7e0e9;border-radius:12px}table{border-collapse:collapse;width:100%;min-width:1000px}th{text-align:left;background:#e7eef4;padding:14px;white-space:nowrap}td{border-top:1px solid #e3e9ef;padding:12px 14px;vertical-align:middle}td:first-child{width:104px}img{width:76px;height:88px;object-fit:contain;background:#e6ecf2;border-radius:8px}.payload{white-space:nowrap;font-size:14px;user-select:all}.ok{color:#19675e}.missing{color:#93551a}tr[hidden]{display:none}#status{min-height:24px;color:#19675e}footer{margin-top:22px;color:#607084;font-size:13px}@media(max-width:600px){main{padding:22px 14px}h1{font-size:24px}.controls{align-items:stretch;flex-direction:column}.table-wrap{border-radius:8px}}@media print{.controls,.copy,#status{display:none}.table-wrap{overflow:visible}main{padding:0}table{min-width:0;font-size:11px}.payload{font-size:10px}th,td{padding:5px}img{width:40px;height:50px}tr{break-inside:avoid}}
 </style><main>
 <h1>PocketSVE · NFC 主战者对照表</h1>
-<div class="intro">适用 v0.4.0 · 共 ${rows.length} 个编号 · ${complete} 个有立绘和背景，${rows.length - complete} 个缺少美术素材。名称和职业以当前 APK 的目录为准；同名条目可能使用不同皮肤或边框，请以编号区分。</div>
+<div class="intro">适用 v${version} · 共 ${rows.length} 个编号 · ${complete} 个有立绘和背景，${rows.length - complete} 个缺少美术素材。名称和职业以当前 APK 的目录为准，同名条目可能使用不同皮肤或边框，请以编号区分。</div>
 <div class="steps"><p><strong>写卡：</strong>NFC Tools → 写入 → 添加记录 → 文本（Text，UTF-8）→ 粘贴表内完整文本 → 写入空白、可写的 NTAG213 / 215 / 216 卡。</p>
 <p><strong>使用：</strong>打开 PocketSVE → 读取卡牌 → 扫卡 → 开始。建议每张卡只保留一条主战者文本记录；应用按第一条匹配的记录选择角色。</p>
 <p>不填 SVGDB 网页地址，不需要绑定 UID。卡片只保存编号，图片和语音由 APK 提供。此格式供 PocketSVE 使用，原官方应用不支持。</p></div>
@@ -84,7 +87,7 @@ document.addEventListener('click', async event => {
 });
 filter();
 </script></main></html>`;
-const output = path.join(root, 'dist/pocketSVE-v0.4.0-nfc-table.html');
+const output = path.join(root, `dist/pocketSVE-v${version}-nfc-table.html`);
 fs.mkdirSync(path.dirname(output), { recursive: true });
 fs.writeFileSync(output, html);
 console.log(JSON.stringify({ output, leaders: rows.length, withArt: complete, missingArt: rows.length - complete, bytes: Buffer.byteLength(html), ndefMatches: rows.length }, null, 2));
