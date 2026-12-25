@@ -73,3 +73,19 @@
     },
   };
 })();
+
+// One leader and one NDEF ID across all four reference printings.
+(function () {
+  const id = 'bp18-sl12';
+  const rune = window.POCKET_CATALOG.leaders.find(leader => leader.id === '100003');
+  const art = 'custom/ginger/leader.png';
+  window.POCKET_CATALOG.leaders.push({
+    id, name: '言灵使·洋荷',
+    aliases: '法师 咒言灵·洋荷 灾难言灵·洋荷 水面言灵·洋荷 Ginger ジンジャー BP18-T04 BP04-038 BP04-039',
+    classId: rune.classId, skinId: id, available: true, isDark: false, frame: rune.frame,
+    portrait: art, thumbnail: art, thumbnailPosition: '50% 5%', background: art, backgroundOnly: true,
+    backgroundLayout: { width: 1086, height: 1448, alignBelowLife: true, widthScale: 1 },
+  });
+  window.POCKET_LINES[id] = { start: '', end: '', emotes: [] };
+  window.POCKET_AUDIO.leaders[id] = { enter: '', start: '', end: '', scan: '', emotes: {} };
+})();

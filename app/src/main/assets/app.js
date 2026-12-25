@@ -147,8 +147,17 @@
     const stageHeight = parseFloat($('scene').style.height);
     const imageWidth = 750 * layout.widthScale;
     const imageHeight = imageWidth * layout.height / layout.width;
-    const left = 750 * layout.targetX - imageWidth * layout.faceX;
-    const top = stageHeight * layout.targetY - imageHeight * layout.faceY;
+    let left, top;
+    if (layout.alignBelowLife) {
+      // Keep the full width of the spell artwork, with the top fade just under the HP panels.
+      const panel = $('blood-region');
+      const panelBottom = $('battle-content').offsetTop + panel.offsetTop + panel.offsetHeight;
+      left = (750 - imageWidth) / 2;
+      top = Math.max(stageHeight - imageHeight, panelBottom - imageHeight * .045);
+    } else {
+      left = 750 * layout.targetX - imageWidth * layout.faceX;
+      top = stageHeight * layout.targetY - imageHeight * layout.faceY;
+    }
     background.style.backgroundSize = imageWidth + 'px ' + imageHeight + 'px';
     background.style.backgroundPosition = left + 'px ' + top + 'px';
     background.style.setProperty('--art-top', top + 'px');
