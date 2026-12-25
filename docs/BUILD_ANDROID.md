@@ -1,15 +1,15 @@
 # 构建 PocketSVE Android APK
 
-当前版本 0.6.1，版本号 8。普通版应用 ID 为 `io.pocketsve.app`。共存版使用 `io.pocketsve.app.parallel` 和独立数据目录，适用于已有其他签名版本的设备。使用 `-OutputPath` 可保留版本化产物。
+当前版本 0.7.0，版本号 9。普通版应用 ID 为 `io.pocketsve.app`。共存版使用 `io.pocketsve.app.parallel` 和独立数据目录，适用于已有其他签名版本的设备。使用 `-OutputPath` 可保留版本化产物。
 
-`scripts/Test-NdefRouting.ps1` 检查生产 Java 的自制卡分流。`node scripts/Test-CustomLeader.mjs` 检查洛菈米亚和耶伦毕拉的选择与语音、洛菈米亚的 NDEF 角色映射以及耶伦毕拉三句字幕的显示与清除。实体 NFC 仍需要真机验证。
+`scripts/Test-NdefRouting.ps1` 检查生产 Java 的自制卡分流。`node scripts/Test-CustomLeader.mjs` 检查洛菈米亚和耶伦毕拉的选择、洛菈米亚的 NDEF 角色映射、耶伦毕拉的两套音频与字幕以及设置持久化。`node scripts/Test-Ui.mjs` 还会核对 PP 闪光的数量、时长与触发条件。实体 NFC 仍需要真机验证。
 
 在项目根目录执行：
 
 ```powershell
 .\scripts\Test-NfcProtocol.ps1
-.\scripts\Build-Android.ps1 -OutputPath dist/pocketSVE-v0.6.1-debug.apk
-.\scripts\Build-Android.ps1 -SideBySide -OutputPath dist/pocketSVE-v0.6.1-parallel-debug.apk
+.\scripts\Build-Android.ps1 -OutputPath dist/pocketSVE-v0.7.0-debug.apk
+.\scripts\Build-Android.ps1 -SideBySide -OutputPath dist/pocketSVE-v0.7.0-parallel-debug.apk
 ```
 
 本版媒体回归检查使用已配置的 Node.js 和 Edge：`node scripts/Test-Media.mjs`；原对战/NFC 页面检查使用 `node scripts/Test-Ui.mjs`。前者实际解码播放本地音频并检查时间前进，验证骰子动画及暂停清理，不需要原应用账号或联网。

@@ -89,7 +89,11 @@
     if (action.type === 'reset' || next.players.you.leaderId !== state.players.you.leaderId) {
       clearLeaderLine();
     }
-    if (JSON.stringify(state) === JSON.stringify(next)) return;
+    if (JSON.stringify(state) === JSON.stringify(next)) {
+      // A full PP gauge still lights up at the turn counter's display limit.
+      if (action.type === 'startTurn') renderPp(true);
+      return;
+    }
     if (remember) {
       undo.push(JSON.stringify(state));
       if (undo.length > 40) undo.shift();
@@ -99,7 +103,7 @@
     }
     state = next;
     persist();
-    render();
+    render(action.type === 'startTurn');
     window.PocketSelection?.update(state);
   }
   function fit() {
@@ -157,7 +161,7 @@
         'ui/ppnumber_pp_' + digit + (kind === 'pp' ? '_' + digit : '') + '.png', alt: digit,
     })));
   }
-  function render() {
+  function render(shinePp = false) {
     for (const side of ['you', 'opponent']) {
       digits($(side + '-hp'), state.players[side].hp, 'hp');
       $(side + '-hp').setAttribute('aria-label', '设置' + titleFor(side) + '生命值，当前' + state.players[side].hp);
@@ -173,10 +177,19 @@
     image.alt = safeLeaderName(leader);
     $('battle-background').style.backgroundImage = leader?.background ? 'url("' + encodeURI(leader.background).replace(/"/g, '%22') + '")' : '';
     fitBackground();
-    digits($('pp-current'), state.pp, 'pp');
-    digits($('pp-max'), state.maxPp, 'max');
     const turnLabel = '第' + state.turn + '回合';
     if ($('turn-count').textContent !== turnLabel) $('turn-count').textContent = turnLabel;
+    // Preserve the ongoing flash across unrelated updates such as a life change.
+    if (shinePp || $('pp-current').dataset.value !== String(state.pp) || $('pp-max').dataset.value !== String(state.maxPp)) {
+      renderPp(shinePp);
+    }
+  }
+  function renderPp(shine) {
+    digits($('pp-current'), state.pp, 'pp');
+    digits($('pp-max'), state.maxPp, 'max');
+    if (shine) {
+      for (const digit of document.querySelectorAll('.pp-current img, .pp-max img')) digit.classList.add('pp-flash');
+    }
     $('pp-pips').replaceChildren(...Array.from({ length: 10 }, (_, index) => {
       const number = index + 1;
       const pip = node('button', {
@@ -189,6 +202,10 @@
         },
       }, [node('img', { className: 'pip-base', src: 'ui/battle_pp_base.png', alt: '' }),
         ...(number <= state.maxPp ? [node('img', { src: number <= state.pp ? 'ui/battle_icon_pp_on.png' : 'ui/battle_icon_pp_off.png', alt: '' })] : []), node('span', { text: number })]);
+      if (shine && number <= state.pp) {
+        pip.classList.add('pp-flash');
+        if (number === state.pp && number < 10) pip.classList.add('pp-peak');
+      }
       return pip;
     }));
   }
@@ -313,6 +330,22 @@
     const body = $('modal-body');
     const sound = node('div', { className: 'setting-row' }, [node('span', { text: '语音与音效' })]);
     sound.append(node('button', { 'aria-label': '切换语音与音效', 'aria-pressed': String(window.PocketAudio?.isEnabled() ?? true), text: window.PocketAudio?.isEnabled() ? '已开启' : '已关闭', onclick: () => { window.PocketAudio?.setEnabled(!window.PocketAudio.isEnabled()); openSettings(); } }));
+    body.append(sound);
+    const voice = window.PocketElluviaVoice;
+    if (voice) {
+      body.append(node('div', { className: 'setting-row' }, [
+        node('span', { text: '耶伦毕拉回合语音' }),
+        node('button', {
+          'aria-label': '切换耶伦毕拉 AI 回合语音', 'aria-pressed': String(voice.isAi()),
+          text: voice.isAi() ? 'AI 日语' : '原声',
+          onclick: () => {
+            if (state.players.you.leaderId === voice.id) clearLeaderLine();
+            voice.setAi(!voice.isAi());
+            openSettings();
+          },
+        }),
+      ]));
+    }
     const bindingsRow = node('div', { className: 'setting-row' }, [node('span', { text: '本机 NFC 标签绑定 · ' + Object.keys(bindings).length })]);
     bindingsRow.append(node('button', { text: '清除', onclick: () => {
       showModal('清除标签绑定', 'confirm');
@@ -322,7 +355,7 @@
         openSettings();
       }, '取消', openSettings));
     } }));
-    body.append(sound, bindingsRow, node('p', { className: 'app-note', text: 'PocketSVE · 主战者与对战数据离线可用' }), footer('完成', closeModal, '重新开始', confirmReset));
+    body.append(bindingsRow, node('p', { className: 'app-note', text: 'PocketSVE · 主战者与对战数据离线可用' }), footer('完成', closeModal, '重新开始', confirmReset));
   }
   function confirmReset() {
     showModal('重新开始对战', 'confirm');

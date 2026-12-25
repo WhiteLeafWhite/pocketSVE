@@ -33,17 +33,43 @@
     portrait: art, thumbnail: art, thumbnailPosition: '50% 12%', background: art, backgroundOnly: true,
     backgroundLayout: { width: 1086, height: 1448, faceX: .58, faceY: .248, targetX: .535, targetY: .64, widthScale: 1.45 },
   });
-  // Chinese subtitles translated from the three Japanese clips below.
-  window.POCKET_LINES[id] = {
+  // Both turn voice settings share the original card's play line.
+  const originalLines = {
     enter: '华丽，优美，尽显淑女仪态。',
     start: '品格当无愧于淑女之名。',
     end: '真叫我佩服呢。',
     emotes: [],
   };
-  window.POCKET_AUDIO.leaders[id] = {
+  const originalVoice = {
     enter: 'audio/vo_128741020_1.mp3',
     start: 'audio/vo_128741020_3.mp3', // Evolve
     end: 'audio/vo_128741020_4.mp3',   // Death
     scan: '', emotes: {},
+  };
+  const aiLines = {
+    ...originalLines,
+    start: '轮到我了。',
+    end: '接下来，轮到您了。',
+  };
+  const aiVoice = {
+    ...originalVoice,
+    start: 'audio/elluvia-ai-start.wav', // Take A
+    end: 'audio/elluvia-ai-end.wav',     // Take B
+  };
+  const key = 'pocketsve.elluvia.voice.v1';
+  function selectVoice(ai) {
+    window.POCKET_LINES[id] = ai ? aiLines : originalLines;
+    window.POCKET_AUDIO.leaders[id] = ai ? aiVoice : originalVoice;
+  }
+  let useAi = true;
+  try { useAi = localStorage.getItem(key) !== 'original'; } catch (_) {}
+  selectVoice(useAi);
+  window.PocketElluviaVoice = {
+    id,
+    isAi() { return window.POCKET_AUDIO.leaders[id] === aiVoice; },
+    setAi(ai) {
+      selectVoice(ai);
+      try { localStorage.setItem(key, ai ? 'ai' : 'original'); } catch (_) {}
+    },
   };
 })();

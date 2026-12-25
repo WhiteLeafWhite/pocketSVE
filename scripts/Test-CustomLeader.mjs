@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(root, '.tools/rea/package.json'));
 const { chromium } = require('playwright-core');
-const output = path.join(root, 'analysis/preview-v061');
+const output = path.join(root, 'analysis/preview-v070');
 fs.mkdirSync(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio'] });
 const errors = [], checks = [];
@@ -76,31 +76,29 @@ try {
   await page.getByRole('button', { name: '选择华丽淑女·耶伦毕拉' }).click();
   assert.equal(await page.locator('.ps-custom-thumbnail').evaluate(el => el.style.objectPosition), '50% 12%');
   const subtitle = page.locator('#battle-message');
-  const lines = [
-    ['开始', 1, '华丽，优美，尽显淑女仪态。'],
-    ['回合开始', 3, '品格当无愧于淑女之名。'],
-    ['回合结束', 4, '真叫我佩服呢。'],
-  ];
-  for (const [name, clip, translation] of lines) {
+  async function checkVoice(name, clip, translation) {
     await page.getByRole('button', { name, exact: true }).click();
     await page.waitForFunction(path => {
       const voice = window.PocketAudio.getState().voice;
       return voice.path === path && !voice.paused && voice.currentTime > .05 && !voice.error;
-    }, 'audio/vo_128741020_' + clip + '.mp3');
+    }, 'audio/' + clip);
     assert.ok(await subtitle.isVisible());
     assert.ok(await page.locator('#toast').isHidden());
     assert.equal(await subtitle.innerText(), translation);
     assert.ok(await subtitle.evaluate(el => el.scrollWidth <= el.clientWidth), 'Subtitle fits in the dialogue strip');
-    await page.screenshot({ path: path.join(output, `elluvia-${clip}.png`) });
+    await page.screenshot({ path: path.join(output, clip + '.png') });
   }
+  await checkVoice('开始', 'vo_128741020_1.mp3', '华丽，优美，尽显淑女仪态。');
+  await checkVoice('回合开始', 'elluvia-ai-start.wav', '轮到我了。');
+  await checkVoice('回合结束', 'elluvia-ai-end.wav', '接下来，轮到您了。');
   assert.equal(await page.locator('#emote-region').isHidden(), true);
   assert.equal(await page.locator('#turn-count').innerText(), '第1回合');
   await subtitle.waitFor({ state: 'hidden', timeout: 5500 });
-  checks.push('耶伦毕拉的三段语音和对应中文字幕播放、替换及自动隐藏，无空表情菜单');
+  checks.push('默认播放耶伦毕拉的卡牌登场原声、A 版开始与 B 版结束，字幕同步替换及自动隐藏');
   await page.evaluate(() => window.PocketAudio.setEnabled(false));
   await page.getByRole('button', { name: '回合开始', exact: true }).click();
   assert.equal(await page.evaluate(() => window.PocketAudio.getState().voice.paused), true);
-  assert.equal(await subtitle.innerText(), lines[1][2]);
+  assert.equal(await subtitle.innerText(), '轮到我了。');
   await page.locator('#reset-button').click();
   assert.ok(await subtitle.isHidden());
   await page.getByRole('button', { name: '回合结束', exact: true }).click();
@@ -108,6 +106,30 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event('pocket:pause')));
   assert.ok(await subtitle.isHidden());
   checks.push('静音时仍有字幕，重置和离开应用清除字幕');
+  const voiceSwitch = page.getByRole('button', { name: '切换耶伦毕拉 AI 回合语音' });
+  async function openSettings() {
+    await page.locator('#menu-button').click();
+    await page.getByRole('button', { name: '对战设置' }).click();
+  }
+  await openSettings();
+  assert.equal(await voiceSwitch.getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: '切换语音与音效' }).click();
+  await voiceSwitch.click();
+  assert.equal(await voiceSwitch.innerText(), '原声');
+  await page.screenshot({ path: path.join(output, 'voice-setting.png') });
+  await page.reload();
+  await checkVoice('开始', 'vo_128741020_1.mp3', '华丽，优美，尽显淑女仪态。');
+  await checkVoice('回合开始', 'vo_128741020_3.mp3', '品格当无愧于淑女之名。');
+  await checkVoice('回合结束', 'vo_128741020_4.mp3', '真叫我佩服呢。');
+  await openSettings();
+  await voiceSwitch.click();
+  assert.equal(await voiceSwitch.innerText(), 'AI 日语');
+  assert.ok(await subtitle.isHidden());
+  assert.ok(await page.evaluate(() => window.PocketAudio.getState().voice.paused));
+  await page.reload();
+  await checkVoice('开始', 'vo_128741020_1.mp3', '华丽，优美，尽显淑女仪态。');
+  await checkVoice('回合开始', 'elluvia-ai-start.wav', '轮到我了。');
+  checks.push('切换时停止当前语音，重启保留所选回合配音，登场始终使用打出原声');
   assert.deepEqual(errors, []);
   fs.writeFileSync(path.join(output, 'checks.json'), JSON.stringify({ checks, anchors, errors, physicalNfcTested: false }, null, 2));
   console.log(JSON.stringify({ passed: checks.length, checks }, null, 2));

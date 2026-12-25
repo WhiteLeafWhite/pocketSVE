@@ -11,7 +11,7 @@ const preview = path.join(root, 'analysis/preview-v2');
 fs.mkdirSync(preview, { recursive: true });
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 const errors = [], checks = [];
-const context = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1.5 });
+const context = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1.5, reducedMotion: 'no-preference' });
 const page = await context.newPage();
 page.on('pageerror', error => errors.push(error.message));
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -21,6 +21,17 @@ const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('pockets
 async function checkTurn(turn) {
   assert.equal(await page.locator('#turn-count').innerText(), '第' + turn + '回合');
   assert.equal((await state()).turn, turn);
+}
+async function checkPpFlash(pp) {
+  const effects = await page.evaluate(() => document.getAnimations()
+    .filter(anim => anim.animationName?.startsWith('pp-'))
+    .map(anim => [anim.animationName, anim.effect.getTiming().duration, anim.effect.getTiming().iterations]));
+  const expected = pp ? [
+    ...Array(String(pp).length * 2).fill('pp-digits'), ...Array(pp).fill('pp-glow'), ...(pp < 10 ? ['pp-ring'] : []),
+  ] : [];
+  assert.deepEqual(effects.map(([name]) => name).sort(), expected);
+  assert.ok(effects.every(([, duration, iterations]) => duration === 500 && iterations === 1));
+  if (pp && pp < 10) assert.equal(await page.locator('.pp-peak').textContent(), String(pp));
 }
 async function scan(side = 'you') {
   await page.getByRole('button', { name: '菜单', exact: true }).click();
@@ -54,6 +65,7 @@ try {
   assert.match(await page.locator('#you-hp img').first().getAttribute('src'), /lifeNumber11/);
   await page.getByRole('button', { name: '我方生命加一', exact: true }).click();
   await page.getByRole('button', { name: '回合开始', exact: true }).click();
+  await checkPpFlash(1);
   assert.equal(await number('#pp-current'), 1);
   await checkTurn(1);
   await page.getByRole('button', { name: '回合开始', exact: true }).click();
@@ -63,10 +75,20 @@ try {
   assert.equal(await number('#pp-current'), 1, 'end keeps PP');
   await checkTurn(1);
   await page.waitForTimeout(550);
+  await checkPpFlash(0);
   await page.getByRole('button', { name: '回合开始', exact: true }).click();
+  await checkPpFlash(2);
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations().filter(a => a.animationName?.startsWith('pp-'))) {
+      animation.pause();
+      animation.currentTime = 100;
+    }
+  });
+  await page.screenshot({ path: path.join(preview, 'pp-flash.png') });
   assert.equal(await number('#pp-max'), 2);
   await checkTurn(2);
   await page.getByRole('button', { name: '可用PP减一', exact: true }).click();
+  await checkPpFlash(0);
   assert.equal(await number('#pp-current'), 1);
   await page.getByRole('button', { name: 'PP上限加一', exact: true }).click();
   assert.equal(await number('#pp-current'), 1, 'max plus does not refill');
@@ -88,6 +110,7 @@ try {
   await page.reload();
   await page.evaluate(() => window.dispatchEvent(new Event('pocket:back')));
   await checkTurn(2);
+  await checkPpFlash(0);
   await page.locator('#reset-button').click();
   await checkTurn(0);
   checks.push('底部回合提示跟随开始、节流、结束、手动调 PP、重置、撤销和读档');
@@ -137,8 +160,18 @@ try {
   await page.reload();
   await page.evaluate(() => window.dispatchEvent(new Event('pocket:back')));
   await page.locator('#turn-button').click();
+  await checkPpFlash(10);
+  checks.push('回合开始时当前和上限数字、所有亮起的 PP 球同步闪 500ms，未满 10 时最高球带光圈，手动调整和读档不触发');
   await checkTurn(999);
   assert.equal(await number('#pp-max'), 10);
+  await page.waitForTimeout(550);
+  await page.locator('#turn-button').click();
+  await checkPpFlash(10);
+  await checkTurn(999);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForTimeout(550);
+  await page.locator('#turn-button').click();
+  await checkPpFlash(0);
   assert.equal('muted' in await state(), false);
   for (const viewport of [{width:360,height:800}, {width:360,height:640}, {width:768,height:1024}]) {
     await page.setViewportSize(viewport);

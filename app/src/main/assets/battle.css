@@ -42,6 +42,40 @@
 .pp-current img{width:25px;height:45px}
 .pp-max img{width:21px;height:36px}
 .pp-divider{width:40px;height:2px;background:#ffffffe6;transform:rotate(-10deg);margin:5px 0}
+/* Approximate the two 15-frame, 30 fps PP glows (#22740, #22747–48).
+   The digits follow the same half-second pulse. */
+@media (prefers-reduced-motion:no-preference){
+  .pp-number-panel img.pp-flash{animation:pp-digits 500ms linear}
+  .pp-pip.pp-flash::after,.pp-pip.pp-peak::before{
+    content:"";position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-50%);
+    pointer-events:none;opacity:0;width:82px;height:82px;
+    background:radial-gradient(circle closest-side,currentColor 24%,transparent);
+    animation:pp-glow 500ms linear;
+  }
+  .pp-pip.pp-peak::after{width:108px;height:108px}
+  .pp-pip.pp-peak::before{
+    width:120px;height:120px;
+    background:radial-gradient(circle closest-side,transparent 54%,#a5ffcd 66%,#88ffa764 77%,transparent);
+    animation-name:pp-ring;
+  }
+}
+@keyframes pp-glow{
+  0%{color:#f3fff3;opacity:1}
+  40%{color:#66ff88;opacity:1}
+  60%{color:#60ffaa;opacity:.72}
+  80%{color:#81ffe2;opacity:.25}
+  100%{color:#95ffe0;opacity:0}
+}
+@keyframes pp-ring{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.87)}
+  7%,25%{opacity:1}
+  60%,100%{opacity:0;transform:translate(-50%,-50%) scale(1.15)}
+}
+@keyframes pp-digits{
+  0%{filter:brightness(2) drop-shadow(0 0 9px #f3fff3)}
+  40%{filter:brightness(1.6) drop-shadow(0 0 12px #66ff88)}
+  100%{filter:brightness(1) drop-shadow(0 0 0 transparent)}
+}
 @font-face{font-family:TurnStartMedium;src:url('art/turn-start-medium.otf') format('opentype');font-weight:500;font-display:swap}
 .turn-start{width:108px;height:108px;margin-top:64px}
 .original-button.turn-start>span{font:500 29px/40px TurnStartMedium,PocketOriginalUI,sans-serif;text-shadow:0 0 8px #adff00;transform:translate(3px,1.5px)}
